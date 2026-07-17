@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suite de Calificación LeadFit y Academia con Checkout Integrado</title>
+    <!-- Tailwind CSS para el diseño premium -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Configuración personalizada del tema para aplicar Azul Marino, Oro y Blanco -->
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              navy: {
+                50: '#f4f6fa',
+                100: '#e8ecf4',
+                200: '#cbd5e1',
+                500: '#1d3557', // Azul marino medio
+                600: '#15253e',
+                800: '#0f1e36', // Azul marino oscuro
+                900: '#0b132b', // Azul marino profundo
+                950: '#050a18',
+              },
+              gold: {
+                50: '#fefcf3',  // Crema muy claro
+                100: '#fdf7df', // Oro muy suave
+                200: '#f9ebb3',
+                500: '#d4af37', // Oro brillante metálico
+                600: '#b89229', // Oro de contraste oscuro
+                700: '#94721d',
+              }
+            }
+          }
+        }
+      }
+    </script>
+    
+    <!-- Configuración del importmap nativo para resolver las dependencias ES6 -->
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.3.1",
+        "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
+        "recharts": "https://esm.sh/recharts@2.12.7?deps=react@18.3.1,react-dom@18.3.1",
+        "lucide-react": "https://esm.sh/lucide-react@0.344.0?deps=react@18.3.1",
+        "clsx": "https://esm.sh/clsx@2.1.0",
+        "tailwind-merge": "https://esm.sh/tailwind-merge@2.2.1"
+      }
+    }
+    </script>
+    
+    <!-- Cargador de Babel para compilar JSX en vivo dentro del navegador -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Fuente premium Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="h-auto min-h-screen text-slate-900 antialiased bg-navy-50/20">
+
+    <div id="root" class="w-full"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useMemo, useRef } from 'react';
+        import ReactDOM from 'react-dom/client';
+        import { 
+            LineChart, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, Bar, Line 
+        } from 'recharts';
+        import { 
+            Calculator, Check, AlertTriangle, ArrowRight, Save, UserCheck, ShieldAlert,
+            Sparkles, BookOpen, ChevronRight, HelpCircle, RefreshCw, Copy, ExternalLink, 
+            Award, DollarSign, Users, Clock, ShieldCheck, Landmark, MessageSquare, CreditCard, Lock, Download, CornerDownLeft
+        } from 'lucide-react';
+        import { clsx } from 'clsx';
+        import { twMerge } from 'tailwind-merge';
+
+        const PRESET_QUESTIONS = [
+            {
+                id: 'budget',
+                category: 'Presupuesto',
+                label: '¿Cuál es el presupuesto mensual que tienes destinado para solucionar este desafío?',
+                options: [
+                    { label: 'Menos de $20,000 MXN (Ajustado / Requiere Autogestión)', value: 20, badge: 'Autogestión' },
+                    { label: 'Entre $20,000 y $60,000 MXN (Esquema Híbrido / Mentoría)', value: 60, badge: 'Híbrido' },
+                    { label: 'Entre $60,000 y $160,000 MXN (Consultoría de Negocios Estándar)', value: 90, badge: 'Consultoría' },
+                    { label: 'Más de $160,000 MXN (Servicio Exclusivo VIP / Llave en Mano)', value: 100, badge: 'Exclusivo / VIP' }
+                ]
+            },
+            {
+                id: 'urgency',
+                category: 'Urgencia del Proyecto',
+                label: '¿Para cuándo requieres tener implementada y operando la solución?',
+                options: [
+                    { label: 'Sin prisa, solo estoy investigando alternativas de valor', value: 25 },
+                    { label: 'En los próximos 3 a 6 meses de forma planificada', value: 60 },
+                    { label: 'En las próximas 4 a 8 semanas', value: 90 },
+                    { label: '¡Urgencia máxima! Es crítico para la continuidad operativa', value: 100 }
+                ]
+            },
+            {
+                id: 'authority',
+                category: 'Autoridad de Decisión',
+                label: '¿Cuál es tu rol en la toma de decisiones financieras de la empresa?',
+                options: [
+                    { label: 'Evalúo y sugiero alternativas al comité o departamento de compras', value: 30 },
+                    { label: 'Socio o líder de área con influencia intermedia', value: 70 },
+                    { label: 'Toma de decisiones compartida de mutuo acuerdo (Comité/Socios)', value: 90 },
+                    { label: 'Dueño de negocio / CEO con facultad de decisión y firma directa', value: 100 }
+                ]
+            },
+            {
+                id: 'readiness',
+                category: 'Madurez Operativa',
+                label: '¿Con qué sistemas, equipo o documentación previa cuenta tu empresa hoy?',
+                options: [
+                    { label: 'Ninguno. Operamos de forma empírica y todo depende de mí actualmente', value: 15, warning: true },
+                    { label: 'Contamos con algunas plantillas de control y un asistente de apoyo', value: 50 },
+                    { label: 'Procesos claros y documentados con equipo básico en ejecución activa', value: 85 },
+                    { label: 'Sistemas maduros, CRM/ERP y un equipo autónomo bien estructurado', value: 100 }
+                ]
+            },
+            {
+                id: 'commitment',
+                category: 'Compromiso de Tiempo',
+                label: '¿De cuánto tiempo dispone tu equipo líder a la semana para co-crear la solución?',
+                options: [
+                    { label: 'Sin tiempo. Buscamos que el consultor lo haga absolutamente todo sin involucrarnos', value: 30, warning: true },
+                    { label: 'Podemos dedicar entre 2 y 4 horas semanales para sesiones de revisión', value: 65 },
+                    { label: 'Contamos con 5 a 10 horas semanales de implementación activa y ágil', value: 95 },
+                    { label: 'Disponibilidad total y prioridad estratégica del más alto nivel corporativo', value: 100 }
+                ]
+            },
+            {
+                id: 'expectations',
+                category: 'Expectativas de Soporte',
+                label: '¿Cuál es tu expectativa con respecto al acompañamiento y soporte del consultor?',
+                options: [
+                    { label: 'Soporte 24/7 de respuesta inmediata por llamada o mensajería personal', value: 20, warning: true },
+                    { label: 'Soporte diario por chat corporativo y llamadas semanales estructuradas', value: 70 },
+                    { label: 'Sesiones de mentoría calendarizadas y soporte asíncrono ordenado', value: 95 },
+                    { label: 'Sesiones de hitos específicos y entregas programadas de forma rigurosa', value: 100 }
+                ]
+            },
+            {
+                id: 'learning',
+                category: 'Actitud hacia el Aprendizaje',
+                label: '¿Cómo prefieres abordar la solución del problema?',
+                options: [
+                    { label: 'Prefiero pagar para que lo arreglen y no involucrarme en el saber cómo ni el porqué', value: 40 },
+                    { label: 'Quiero que me guíen paso a paso y me otorguen plantillas listas para usar', value: 80 },
+                    { label: 'Quiero dominar la metodología para capacitar internamente a mi propio equipo', value: 100 }
+                ]
+            }
+        ];
+
+        const RED_FLAGS_LIST = [
+            { id: 'rf_haggle', text: 'Intenta regatear u objetar las tarifas profesionales en la primera interacción.' },
+            { id: 'rf_hurry', text: 'Presiona para tener llamadas de diagnóstico estratégico sin antes completar cuestionarios.' },
+            { id: 'rf_blame', text: 'Habla de forma despectiva, conflictiva o culpógena de consultores o agencias anteriores.' },
+            { id: 'rf_guarantee', text: 'Exige garantías absolutas de resultados financieros sobre variables fuera de nuestro control.' },
+            { id: 'rf_fuzzy', text: 'Tiene objetivos extremadamente difusos ("solo quiero ganar más dinero") y evade métricas.' },
+            { id: 'rf_control', text: 'Muestra indicios de microgestión o deseos de controlar las metodologías internas de trabajo.' }
+        ];
+
+        function CheckoutSection({ productName, price, bankCLABE, bankName, bankBeneficiary, onPaymentSuccess, onCancel }) {
+            const [activeTab, setActiveTab] = useState('card'); // 'card' o 'spei'
+            const [formData, setFormData] = useState({ 
+                clientName: '', 
+                clientEmail: '', 
+                cardNumber: '', 
+                cardExpiry: '', 
+                cardCvv: '', 
+                receiptUploaded: false 
+            });
+            const [isPaying, setIsPaying] = useState(false);
+            const [paymentStep, setPaymentStep] = useState(''); // 'validando', 'procesando', 'cifrando'
+            const [errorMessage, setErrorMessage] = useState('');
+
+            const handleCardNumberChange = (e) => {
+                let value = e.target.value.replace(/\D/g, '');
+                value = value.match(/.{1,4}/g)?.join(' ') || value;
+                setFormData(prev => ({ ...prev, cardNumber: value.substring(0, 19) }));
+            };
+
+            const handleExpiryChange = (e) => {
+                let value = e.target.value.replace(/\D/g, '');
+                if (value.length > 2) {
+                    value = value.substring(0, 2) + '/' + value.substring(2, 4);
+                }
+                setFormData(prev => ({ ...prev, cardExpiry: value.substring(0, 5) }));
+            };
+
+            const handleCvvChange = (e) => {
+                const value = e.target.value.replace(/\D/g, '');
+                setFormData(prev => ({ ...prev, cardCvv: value.substring(0, 4) }));
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                setErrorMessage('');
+
+                // Validaciones básicas de tarjeta si está activo este método
+                if (activeTab === 'card') {
+                    if (formData.cardNumber.length < 19 || !formData.clientName || formData.cardExpiry.length < 5 || formData.cardCvv.length < 3 || !formData.clientEmail) {
+                        setErrorMessage('Por favor, llena todos los campos correctamente.');
+                        return;
+                    }
+                } else {
+                    if (!formData.clientName || !formData.clientEmail) {
+                        setErrorMessage('Por favor, llena tu nombre y correo para registrar la transferencia.');
+                        return;
+                    }
+                }
+
+                setIsPaying(true);
+                setPaymentStep('validando');
+
+                // Simulación secuencial corporativa de procesamiento bancario
+                setTimeout(() => {
+                    setPaymentStep('cifrando');
+                    setTimeout(() => {
+                        setPaymentStep('procesando');
+                        setTimeout(() => {
+                            setIsPaying(false);
+                            onPaymentSuccess(formData.clientEmail); // Dispara el éxito
+                        }, 1200);
+                    }, 1200);
+                }, 1000);
+            };
+
+            return (
+                <div class="bg-white rounded-3xl shadow-xl border border-gold-500/30 p-6 md:p-8 space-y-6 animate-fade-in max-w-xl mx-auto my-4">
+                    {/* Botón de Regresar */}
+                    <button 
+                        type="button"
+                        onClick={onCancel}
+                        class="flex items-center gap-1.5 text-xs font-bold text-navy-500 hover:text-navy-900 transition-colors uppercase tracking-wider"
+                    >
+                        <CornerDownLeft className="w-4 h-4 text-gold-500" />
+                        Volver al diagnóstico
+                    </button>
+
+                    {/* Resumen del Producto */}
+                    <div class="bg-navy-900 text-white p-5 rounded-2xl border border-gold-500/20 shadow-md">
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <Lock className="w-4 h-4 text-gold-500" />
+                            <span class="text-[10px] uppercase tracking-wider text-gold-100 font-bold">Pasarela de Pago Segura</span>
+                        </div>
+                        <h3 class="text-base font-bold text-white leading-tight">{productName}</h3>
+                        <div class="flex justify-between items-baseline mt-4 border-t border-navy-800 pt-3">
+                            <span class="text-xs text-slate-300">Inversión única</span>
+                            <span class="text-xl font-extrabold text-gold-500">${new Intl.NumberFormat('es-MX').format(price)} MXN</span>
+                        </div>
+                    </div>
+
+                    {isPaying ? (
+                        /* Pantalla de Procesamiento con loaders estilizados */
+                        <div class="py-12 flex flex-col items-center text-center space-y-4 animate-fade-in">
+                            <div class="relative w-16 h-16">
+                                <div class="absolute inset-0 rounded-full border-4 border-slate-100"></div>
+                                <div class="absolute inset-0 rounded-full border-4 border-t-gold-500 border-r-transparent border-b-transparent border-l-transparent animate-spin"></div>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-sm font-bold text-navy-950">
+                                    {paymentStep === 'validando' && 'Validando credenciales bancarias...'}
+                                    {paymentStep === 'cifrando' && 'Cifrando canal de pago (SSL 256-bit)...'}
+                                    {paymentStep === 'procesando' && 'Completando transacción de forma segura...'}
+                                </p>
+                                <p class="text-xs text-slate-400">Por favor, no recargues ni cierres esta ventana.</p>
+                            </div>
+                        </div>
+                    ) : (
+                        /* Formulario de Checkout */
+                        <form onSubmit={handleSubmit} class="space-y-4">
+                            
+                            {/* Selector de Método de Pago */}
+                            <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1.5 rounded-xl">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('card')}
+                                    className={clsx(
+                                        "py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5",
+                                        activeTab === 'card' ? "bg-white text-navy-900 shadow-sm" : "text-slate-500 hover:text-navy-800"
+                                    )}
+                                >
+                                    <CreditCard className="w-3.5 h-3.5 text-gold-600" />
+                                    Tarjeta Débito/Crédito
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('spei')}
+                                    className={clsx(
+                                        "py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5",
+                                        activeTab === 'spei' ? "bg-white text-navy-900 shadow-sm" : "text-slate-500 hover:text-navy-800"
+                                    )}
+                                >
+                                    <Landmark className="w-3.5 h-3.5 text-gold-600" />
+                                    Transferencia SPEI
+                                </button>
+                            </div>
+
+                            {/* Datos Básicos Obligatorios del Cliente */}
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Nombre Completo</label>
+                                    <input 
+                                        type="text"
+                                        required
+                                        value={formData.clientName}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, clientName: e.target.value }))}
+                                        placeholder="Ej. Juan Pérez"
+                                        class="w-full text-xs p-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500/50"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Correo Electrónico</label>
+                                    <input 
+                                        type="email"
+                                        required
+                                        value={formData.clientEmail}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, clientEmail: e.target.value }))}
+                                        placeholder="ejemplo@correo.com"
+                                        class="w-full text-xs p-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500/50"
+                                    />
+                                </div>
+                            </div>
+
+                            {activeTab === 'card' ? (
+                                <div class="space-y-3 animate-fade-in">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Número de Tarjeta</label>
+                                        <div class="relative">
+                                            <input 
+                                                type="text"
+                                                required={activeTab === 'card'}
+                                                value={formData.cardNumber}
+                                                onChange={handleCardNumberChange}
+                                                placeholder="4000 1234 5678 9010"
+                                                class="w-full text-xs p-3 pr-10 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500/50"
+                                            />
+                                            <CreditCard class="absolute right-3 top-3 w-4 h-4 text-slate-300" />
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Vencimiento</label>
+                                            <input 
+                                                type="text"
+                                                required={activeTab === 'card'}
+                                                value={formData.cardExpiry}
+                                                onChange={handleExpiryChange}
+                                                placeholder="MM/AA"
+                                                class="w-full text-xs p-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500/50 text-center"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">CVV / CVC</label>
+                                            <input 
+                                                type="password"
+                                                required={activeTab === 'card'}
+                                                value={formData.cardCvv}
+                                                onChange={handleCvvChange}
+                                                placeholder="•••"
+                                                class="w-full text-xs p-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-gold-500/50 text-center font-bold"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3 text-xs animate-fade-in">
+                                    <p class="font-bold text-navy-950">Instrucciones de Pago SPEI:</p>
+                                    <p class="text-slate-500 leading-normal">Realiza tu transferencia electrónica directamente desde tu app bancaria ingresando los siguientes datos oficiales:</p>
+                                    <div class="space-y-1.5 bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
+                                        <div class="flex justify-between">
+                                            <span class="text-slate-400 font-medium">Banco Destino:</span>
+                                            <span class="font-bold text-navy-950">{bankName}</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-slate-400 font-medium">CLABE Interbancaria:</span>
+                                            <span class="font-bold text-navy-950 tracking-wider">{bankCLABE}</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-slate-400 font-medium">Beneficiario:</span>
+                                            <span class="font-bold text-gold-600">{bankBeneficiary}</span>
+                                        </div>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400 text-center">Una vez procesada tu transferencia, se registrará el acceso al programa con tu correo electrónico.</p>
+                                </div>
+                            )}
+
+                            {errorMessage && (
+                                <p class="text-xs text-red-600 font-semibold text-center">{errorMessage}</p>
+                            )}
+
+                            {/* Botón de Acción de Compra */}
+                            <button
+                                type="submit"
+                                class="w-full bg-gold-500 hover:bg-gold-600 text-navy-950 py-3.5 px-4 rounded-lg font-extrabold text-xs transition-all flex items-center justify-center gap-2 shadow-md hover:scale-[1.02] active:scale-95"
+                            >
+                                <Lock className="w-4 h-4 text-navy-950" />
+                                {activeTab === 'card' ? `Pagar $${new Intl.NumberFormat('es-MX').format(price)} MXN Seguro` : 'Registrar Transferencia'}
+                            </button>
+
+                            <div class="flex items-center justify-center gap-2 text-[10px] text-slate-400 font-medium pt-2">
+                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                Encriptación SSL de 256 bits • Garantía de Satisfacción
+                            </div>
+                        </form>
+                    )}
+                </div>
+            );
+        }
+
+        function App() {
+            // Estado para el control de pantalla ('utility' | 'checkout' | 'success')
+            const [screen, setScreen] = useState('utility');
+
+            // Cargar estado inicial desde localStorage o usar valores por defecto
+            const [answers, setAnswers] = useState(() => {
+                const saved = localStorage.getItem('leadfit_answers');
+                return saved ? JSON.parse(saved) : {};
+            });
+
+            const [redFlags, setRedFlags] = useState(() => {
+                const saved = localStorage.getItem('leadfit_redflags');
+                return saved ? JSON.parse(saved) : {};
+            });
+
+            const [calculatorValues, setCalculatorValues] = useState(() => {
+                const saved = localStorage.getItem('leadfit_calculator');
+                return saved ? JSON.parse(saved) : {
+                    complexity: 2, // 1: Simple, 2: Media, 3: Compleja
+                    durationMonths: 3,
+                    teamSize: 5,
+                    hourlyCost: 900 // MXN promedio por hora
+                };
+            });
+
+            const [activeTab, setActiveTab] = useState('diagnostic');
+            const [selectedRole, setSelectedRole] = useState('prospect'); // 'prospect' | 'consultant'
+            const [showSuccessToast, setShowSuccessToast] = useState(false);
+            const [toastMessage, setToastMessage] = useState('');
+            
+            // Alertas personalizadas en reemplazo de confirm/alert nativos
+            const [showConfirmReset, setShowConfirmReset] = useState(false);
+
+            // Configuración del producto a cobrar dinámicamente
+            const [productConfig, setProductConfig] = useState({
+                productName: "Reporte Avanzado PDF + Plantillas de Automatización",
+                price: 499,
+                bankCLABE: "0121 8001 2345 6789 01",
+                bankName: "BBVA México",
+                bankBeneficiary: "LeadFit Consulting S.A."
+            });
+
+            const [userEmail, setUserEmail] = useState(() => {
+                return localStorage.getItem('leadfit_registered_email') || '';
+            });
+
+            const [purchasedProducts, setPurchasedProducts] = useState(() => {
+                const saved = localStorage.getItem('leadfit_purchased_products');
+                return saved ? JSON.parse(saved) : []; // Arreglo de nombres de productos pagados
+            });
+
+            // Persistir datos en localStorage al haber cambios
+            useEffect(() => {
+                localStorage.setItem('leadfit_answers', JSON.stringify(answers));
+            }, [answers]);
+
+            useEffect(() => {
+                localStorage.setItem('leadfit_redflags', JSON.stringify(redFlags));
+            }, [redFlags]);
+
+            useEffect(() => {
+                localStorage.setItem('leadfit_calculator', JSON.stringify(calculatorValues));
+            }, [calculatorValues]);
+
+            useEffect(() => {
+                localStorage.setItem('leadfit_registered_email', userEmail);
+            }, [userEmail]);
+
+            useEffect(() => {
+                localStorage.setItem('leadfit_purchased_products', JSON.stringify(purchasedProducts));
+            }, [purchasedProducts]);
+
+            const scoreMetrics = useMemo(() => {
+                const answeredKeys = Object.keys(answers);
+                if (answeredKeys.length === 0) return { pct: 0, rawScore: 0, maxScore: 0, status: 'pending' };
+
+                let totalScore = 0;
+                let answeredCount = 0;
+
+                PRESET_QUESTIONS.forEach(q => {
+                    if (answers[q.id] !== undefined) {
+                        totalScore += answers[q.id];
+                        answeredCount++;
+                    }
+                });
+
+                const pct = answeredCount > 0 ? Math.round(totalScore / answeredCount) : 0;
+                
+                // Penalización por alertas de conflicto
+                const activeRedFlagsCount = Object.values(redFlags).filter(Boolean).length;
+                const flagPenalization = activeRedFlagsCount * 12; // Cada alerta reduce 12% la viabilidad directa
+                const adjustedPct = Math.max(0, pct - flagPenalization);
+
+                let status = 'low'; // low, mid, high
+                if (adjustedPct >= 80 && activeRedFlagsCount <= 1) {
+                    status = 'high';
+                } else if (adjustedPct >= 45 && activeRedFlagsCount <= 3) {
+                    status = 'mid';
+                } else {
+                    status = 'low'; // Clasificación directa para capacitación o desvío formativo
+                }
+
+                return {
+                    pct: adjustedPct,
+                    originalPct: pct,
+                    redFlagsCount: activeRedFlagsCount,
+                    status
+                };
+            }, [answers, redFlags]);
+
+            const simulatorResults = useMemo(() => {
+                const { complexity, durationMonths, teamSize, hourlyCost } = calculatorValues;
+                
+                // Complejidad ponderada
+                const compMultiplier = complexity === 1 ? 0.8 : complexity === 2 ? 1.2 : 1.8;
+                
+                // 1. Costo Consultoría Directa (Servicio VIP en MXN)
+                const baseConsultingCost = 70000 * durationMonths * compMultiplier;
+                
+                // 2. Costo Mentoría Híbrida (MXN)
+                const baseHybridCost = 24000 * durationMonths * compMultiplier;
+                
+                // 3. Costo Plan Formativo Cerrado (Autoaprendizaje MXN)
+                const baseSelfCost = 7999 + (teamSize * 900); // Licencia base + extra por alumno en MXN
+
+                // Valor del conocimiento internalizado (Activo permanente anualizado en MXN)
+                const knowledgeValue = teamSize * hourlyCost * 8 * 12; // Autonomía ganada de manera anualizada
+
+                return [
+                    {
+                        name: 'Consultoría VIP',
+                        Costo: Math.round(baseConsultingCost),
+                        Acompañamiento: '1-on-1 Exclusivo',
+                        ConocimientoRetenido: Math.round(knowledgeValue * 0.4) // Menor retención porque delega la ejecución
+                    },
+                    {
+                        name: 'Mentoría Híbrida',
+                        Costo: Math.round(baseHybridCost),
+                        Acompañamiento: 'Sesiones de Control',
+                        ConocimientoRetenido: Math.round(knowledgeValue * 0.7) // Co-creación y aprendizaje mutuo
+                    },
+                    {
+                        name: 'Plan Formativo',
+                        Costo: Math.round(baseSelfCost),
+                        Acompañamiento: 'Autoaprendizaje',
+                        ConocimientoRetenido: Math.round(knowledgeValue) // Máxima retención: Dominio completo interno
+                    }
+                ];
+            }, [calculatorValues]);
+
+            const handleAnswerSelect = (questionId, value) => {
+                setAnswers(prev => ({
+                    ...prev,
+                    [questionId]: value
+                }));
+            };
+
+            const toggleRedFlag = (flagId) => {
+                setRedFlags(prev => ({
+                    ...prev,
+                    [flagId]: !prev[flagId]
+                }));
+            };
+
+            const triggerReset = () => {
+                setShowConfirmReset(true);
+            };
+
+            const executeReset = () => {
+                setAnswers({});
+                setRedFlags({});
+                setUserEmail('');
+                setPurchasedProducts([]);
+                setCalculatorValues({
+                    complexity: 2,
+                    durationMonths: 3,
+                    teamSize: 5,
+                    hourlyCost: 900
+                });
+                localStorage.removeItem('leadfit_answers');
+                localStorage.removeItem('leadfit_redflags');
+                localStorage.removeItem('leadfit_calculator');
+                localStorage.removeItem('leadfit_registered_email');
+                localStorage.removeItem('leadfit_purchased_products');
+                setShowConfirmReset(false);
+                setScreen('utility');
+                triggerToast('Se han reiniciado los datos de diagnóstico y simulaciones.');
+            };
+
+            const triggerToast = (message) => {
+                setToastMessage(message);
+                setShowSuccessToast(true);
+                setTimeout(() => setShowSuccessToast(false), 3500);
+            };
+
+            const copyReportToClipboard = () => {
+                try {
+                    const respuestasDetalle = PRESET_QUESTIONS.map((q, idx) => {
+                        const seleccion = answers[q.id];
+                        const opcionText = q.options.find(o => o.value === seleccion)?.label || 'Sin responder';
+                        return `${idx + 1}. ${q.category}: ${opcionText}`;
+                    }).join('\n');
+
+                    const alertasActivas = Object.keys(redFlags)
+                        .filter(key => redFlags[key])
+                        .map(key => {
+                            const flagObj = RED_FLAGS_LIST.find(f => f.id === key);
+                            return `• ${flagObj ? flagObj.text : key}`;
+                        }).join('\n') || 'Ninguna alerta de conflicto activa.';
+
+                    const dictamen = scoreMetrics.status === 'high' 
+                        ? 'APTO PARA CONSULTORÍA DIRECTA VIP' 
+                        : scoreMetrics.status === 'mid' 
+                        ? 'RECOMENDADO PARA MENTORÍA / CAPACITACIÓN HÍBRIDA' 
+                        : 'REDIRECCIÓN SUGERIDA A PLAN FORMATIVO / ACADEMIA (Downsell)';
+
+                    const hasPremium = purchasedProducts.includes("Reporte Avanzado PDF + Plantillas de Automatización");
+
+                    const reportText = `
+==================================================
+      INFORME DE CALIFICACIÓN DE CONSULTORÍA
+==================================================
+Índice de Viabilidad de Ajuste: ${scoreMetrics.pct}%
+Alertas de Conflicto Detectadas: ${scoreMetrics.redFlagsCount} de ${RED_FLAGS_LIST.length}
+Dictamen Estratégico: ${dictamen}
+Estado del Acceso Premium: ${hasPremium ? `ACTIVADO (${userEmail})` : 'NO ADQUIRIDO'}
+
+DETALLES DEL PERFILADO:
+${respuestasDetalle}
+
+ALERTAS DETECTADAS:
+${alertasActivas}
+
+==================================================
+Generado de forma segura en LeadFit Master Suite.
+                    `;
+
+                    const el = document.createElement('textarea');
+                    el.value = reportText.trim();
+                    el.setAttribute('readonly', '');
+                    el.style.position = 'absolute';
+                    el.style.left = '-9999px';
+                    document.body.appendChild(el);
+                    el.select();
+                    
+                    const success = document.execCommand('copy');
+                    document.body.removeChild(el);
+
+                    if (success) {
+                        triggerToast('¡Reporte copiado al portapapeles con éxito!');
+                    } else {
+                        triggerToast('Error al copiar. Selecciona manualmente.');
+                    }
+                } catch (err) {
+                    console.error("Error al copiar reporte: ", err);
+                }
+            };
+
+            const handlePaymentSuccess = (email) => {
+                setUserEmail(email);
+                // Registrar el producto pagado para persistir
+                setPurchasedProducts(prev => {
+                    if (prev.includes(productConfig.productName)) return prev;
+                    return [...prev, productConfig.productName];
+                });
+                setScreen('success'); // Transición a pantalla de éxito
+            };
+
+            // Disparadores rápidos para cambiar de pantalla y definir producto de cobro
+            const launchCheckout = (productName, price, clabe) => {
+                setProductConfig({
+                    productName,
+                    price,
+                    bankCLABE: clabe,
+                    bankName: "Sistema STP",
+                    bankBeneficiary: "LEADFIT ACADEMY S.A."
+                });
+                setScreen('checkout');
+            };
+
+            return (
+                <div class="min-h-screen bg-slate-50 flex flex-col relative">
+                    
+                    {/* Encabezado Premium con colores Oro y Azul Marino */}
+                    <header class="bg-navy-900 border-b border-gold-500/30 sticky top-0 z-40 shadow-md">
+                        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+                            <div class="flex items-center space-x-4">
+                                <div class="bg-gradient-to-br from-gold-500 to-gold-600 text-navy-950 p-2.5 rounded-xl shadow-lg border border-gold-200">
+                                    <Sparkles className="w-6 h-6 animate-pulse" />
+                                </div>
+                                <div>
+                                    <h1 class="text-xl font-extrabold text-white tracking-tight flex items-center gap-2">
+                                        LeadFit <span class="text-xs bg-gold-500 text-navy-950 px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">Enrutador Maestro</span>
+                                    </h1>
+                                    <p class="text-xs text-slate-300 hidden sm:block">Valora, califica y automatiza el desvío formativo de prospectos con Checkout Integrado</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center space-x-3">
+                                <div class="bg-navy-800/80 p-1 rounded-xl flex border border-navy-700">
+                                    <button 
+                                        onClick={() => setSelectedRole('prospect')}
+                                        className={clsx(
+                                            "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                                            selectedRole === 'prospect' ? "bg-gold-500 text-navy-950 shadow-md font-bold" : "text-slate-300 hover:text-white"
+                                        )}
+                                    >
+                                        Modo Cliente / Prospecto
+                                    </button>
+                                    <button 
+                                        onClick={() => setSelectedRole('consultant')}
+                                        className={clsx(
+                                            "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all",
+                                            selectedRole === 'consultant' ? "bg-gold-500 text-navy-950 shadow-md font-bold" : "text-slate-300 hover:text-white"
+                                        )}
+                                    >
+                                        Modo Consultor (Control)
+                                    </button>
+                                </div>
+
+                                <button 
+                                    onClick={triggerReset}
+                                    title="Restablecer Suite"
+                                    class="p-2 text-gold-500 hover:text-gold-600 hover:bg-navy-800 rounded-lg transition-colors border border-gold-500/20 animate-fade-in"
+                                >
+                                    <RefreshCw className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Banner estratégico en Modo Consultor */}
+                    {selectedRole === 'consultant' && (
+                        <div class="bg-gold-500 text-navy-950 py-2.5 px-4 text-center text-xs font-bold animate-fade-in flex items-center justify-center gap-2 shadow-inner">
+                            <ShieldCheck className="w-4 h-4 text-navy-900 animate-bounce" />
+                            <span>Consola de Gestión: Controla y ajusta los parámetros de tolerancia o simula respuestas antes de tu llamada de cierre.</span>
+                        </div>
+                    )}
+
+                    {/* Ventana de confirmación para reinicio (en lugar de confirm nativo) */}
+                    {showConfirmReset && (
+                        <div class="fixed inset-0 bg-navy-950/75 flex items-center justify-center p-4 z-50 animate-fade-in">
+                            <div class="bg-white rounded-2xl border border-gold-500 max-w-sm w-full p-6 space-y-4 shadow-2xl">
+                                <div class="flex items-center gap-3 text-red-600">
+                                    <AlertTriangle className="w-6 h-6" />
+                                    <h3 class="font-bold text-navy-950 text-base">¿Restablecer Suite?</h3>
+                                </div>
+                                <p class="text-xs text-slate-500 leading-relaxed">
+                                    Esta acción eliminará de forma permanente todos tus datos de diagnóstico, historial de alertas, simulador y registros de pago locales.
+                                </p>
+                                <div class="flex gap-2 justify-end pt-2">
+                                    <button 
+                                        onClick={() => setShowConfirmReset(false)}
+                                        class="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold hover:bg-slate-50 transition-all text-slate-700"
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button 
+                                        onClick={executeReset}
+                                        class="px-4 py-2 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700 transition-all"
+                                    >
+                                        Restablecer todo
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {}
+                    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                        
+                        {/* PANTALLA 1: UTILITY (La suite interactiva principal) */}
+                        {screen === 'utility' && (
+                            <div class="space-y-6">
+                                {/* Navegación de Pestañas */}
+                                <div class="flex border border-slate-200 mb-8 overflow-x-auto custom-scrollbar whitespace-nowrap bg-white p-1.5 rounded-xl shadow-sm tabs-container">
+                                    <button 
+                                        onClick={() => setActiveTab('diagnostic')}
+                                        className={clsx(
+                                            "flex-1 flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold transition-all rounded-lg",
+                                            activeTab === 'diagnostic' 
+                                                ? "bg-navy-900 text-white shadow-md border-b-2 border-gold-500" 
+                                                : "border-transparent text-slate-500 hover:text-navy-900 hover:bg-slate-50"
+                                        )}
+                                    >
+                                        <UserCheck className="w-4 h-4 text-gold-500" />
+                                        1. Calificador de Ajuste
+                                    </button>
+                                    <button 
+                                        onClick={() => setActiveTab('redflags')}
+                                        className={clsx(
+                                            "flex-1 flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold transition-all rounded-lg",
+                                            activeTab === 'redflags' 
+                                                ? "bg-navy-900 text-white shadow-md border-b-2 border-gold-500" 
+                                                : "border-transparent text-slate-500 hover:text-navy-900 hover:bg-slate-50"
+                                        )}
+                                    >
+                                        <ShieldAlert className="w-4 h-4 text-gold-500" />
+                                        2. Alertas Críticas ({scoreMetrics.redFlagsCount})
+                                    </button>
+                                    <button 
+                                        onClick={() => setActiveTab('simulator')}
+                                        className={clsx(
+                                            "flex-1 flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold transition-all rounded-lg",
+                                            activeTab === 'simulator' 
+                                                ? "bg-navy-900 text-white shadow-md border-b-2 border-gold-500" 
+                                                : "border-transparent text-slate-500 hover:text-navy-900 hover:bg-slate-50"
+                                        )}
+                                    >
+                                        <Calculator className="w-4 h-4 text-gold-500" />
+                                        3. Simulador de Retorno (ROI)
+                                    </button>
+                                </div>
+
+                                {/* Estructura Principal */}
+                                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                                    
+                                    {/* Columna Izquierda: Formularios del Sistema */}
+                                    <div class="lg:col-span-7 space-y-6">
+                                        
+                                        {activeTab === 'diagnostic' && (
+                                            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-md space-y-6 animate-fade-in">
+                                                <div>
+                                                    <h2 class="text-xl font-extrabold text-navy-900 flex items-center gap-2">
+                                                        <UserCheck class="text-gold-500 w-5 h-5" />
+                                                        Diagnóstico General de Idoneidad
+                                                    </h2>
+                                                    <p class="text-sm text-slate-500 mt-1">
+                                                        Completa las siguientes preguntas de perfilado estratégico para determinar si cumples con las bases clave requeridas para un servicio de consultoría uno-a-uno.
+                                                    </p>
+                                                </div>
+
+                                                <div class="space-y-6">
+                                                    {PRESET_QUESTIONS.map((q, index) => {
+                                                        const selectedVal = answers[q.id];
+                                                        return (
+                                                            <div key={q.id} class="border-b border-slate-100 pb-5 last:border-0 last:pb-0">
+                                                                <div class="flex items-start justify-between gap-4 mb-3">
+                                                                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Dimensión {index + 1} • {q.category}</span>
+                                                                    {selectedVal !== undefined && (
+                                                                        <span class="text-xs bg-gold-50 text-gold-700 px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 border border-gold-200 animate-fade-in">
+                                                                            <Check className="w-3.5 h-3.5" /> Contestada
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                                <p class="text-sm font-semibold text-navy-900 mb-3">{q.label}</p>
+                                                                
+                                                                <div class="grid grid-cols-1 gap-2">
+                                                                    {q.options.map((opt) => (
+                                                                        <button
+                                                                            key={opt.label}
+                                                                            onClick={() => handleAnswerSelect(q.id, opt.value)}
+                                                                            className={clsx(
+                                                                                "text-left p-3.5 rounded-xl border text-xs transition-all flex justify-between items-center",
+                                                                                selectedVal === opt.value
+                                                                                    ? "border-gold-500 bg-gold-50 text-navy-900 font-semibold ring-1 ring-gold-500"
+                                                                                    : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                                                                            )}
+                                                                        >
+                                                                            <span>{opt.label}</span>
+                                                                            {opt.badge && (
+                                                                                <span class="bg-navy-900 text-white px-2 py-0.5 rounded text-[10px] font-bold">
+                                                                                    {opt.badge}
+                                                                                </span>
+                                                                            )}
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {activeTab === 'redflags' && (
+                                            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-md space-y-6 animate-fade-in">
+                                                <div class="flex items-start gap-4">
+                                                    <div class="p-3 bg-red-50 text-red-600 rounded-xl border border-red-100">
+                                                        <ShieldAlert className="w-6 h-6" />
+                                                    </div>
+                                                    <div>
+                                                        <h2 class="text-xl font-extrabold text-navy-900">
+                                                            Detector de Alertas de Conflicto (Banderas Rojas)
+                                                        </h2>
+                                                        <p class="text-sm text-slate-500 mt-1">
+                                                            Identificar comportamientos inadecuados o expectativas irreales es el primer escudo para asegurar una relación de consultoría de alto nivel.
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="p-4 bg-navy-50 rounded-xl border border-navy-200 flex items-start gap-3">
+                                                    <AlertTriangle className="w-5 h-5 text-gold-600 flex-shrink-0 mt-0.5" />
+                                                    <div class="text-xs text-navy-900 space-y-1">
+                                                        <p class="font-bold text-navy-950">¿Cómo penalizan las alertas de conflicto?</p>
+                                                        <p>Cada alerta marcada aplicará un descuento estricto de viabilidad en el proyecto. Esto redirige de inmediato al prospecto al programa formativo autónomo cerrado, protegiendo tus horas de consultoría.</p>
+                                                    </div>
+                                                </div>
+
+                                                <div class="space-y-3">
+                                                    {RED_FLAGS_LIST.map((flag) => {
+                                                        const isActive = !!redFlags[flag.id];
+                                                        return (
+                                                            <button
+                                                                key={flag.id}
+                                                                onClick={() => toggleRedFlag(flag.id)}
+                                                                className={clsx(
+                                                                    "w-full text-left p-4 rounded-xl border-2 transition-all flex items-center justify-between gap-4",
+                                                                    isActive
+                                                                        ? "border-red-500 bg-red-50 text-red-950 font-medium"
+                                                                        : "border-slate-100 hover:border-slate-200 bg-white text-slate-700"
+                                                                )}
+                                                            >
+                                                                <div class="flex items-center gap-3">
+                                                                    <div className={clsx(
+                                                                        "w-5 h-5 rounded flex items-center justify-center flex-shrink-0 border",
+                                                                        isActive ? "bg-red-500 border-red-500 text-white" : "border-slate-300 bg-slate-50"
+                                                                    )}>
+                                                                        {isActive && <Check className="w-3.5 h-3.5" />}
+                                                                    </div>
+                                                                    <span class="text-xs sm:text-sm">{flag.text}</span>
+                                                                </div>
+                                                                {isActive && (
+                                                                    <span class="text-[10px] bg-red-100 text-red-700 font-bold px-2.5 py-1 rounded-full uppercase tracking-wider flex-shrink-0 border border-red-200">
+                                                                        Alerta Activa
+                                                                    </span>
+                                                                )}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {activeTab === 'simulator' && (
+                                            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-md space-y-6 animate-fade-in">
+                                                <div>
+                                                    <h2 class="text-xl font-extrabold text-navy-900 flex items-center gap-2">
+                                                        <Calculator class="text-gold-500 w-5 h-5" />
+                                                        Planificador Dinámico de Caminos y Presupuestos
+                                                    </h2>
+                                                    <p class="text-sm text-slate-500 mt-1">
+                                                        Establece los parámetros del proyecto para evaluar el costo comparativo frente al valor de autonomía que retiene tu negocio.
+                                                    </p>
+                                                </div>
+
+                                                <div class="space-y-6">
+                                                    {/* Slider 1: Complejidad */}
+                                                    <div class="space-y-2">
+                                                        <div class="flex justify-between text-xs font-semibold">
+                                                            <span class="text-slate-600 font-bold">Complejidad y Alcance Técnico:</span>
+                                                            <span class="text-gold-600 font-bold uppercase">
+                                                                {calculatorValues.complexity === 1 ? 'Básica (Landing, CRM)' : calculatorValues.complexity === 2 ? 'Media (Estrategia Completa)' : 'Compleja (Sistemas + IA)'}
+                                                            </span>
+                                                        </div>
+                                                        <input 
+                                                            type="range" 
+                                                            min="1" 
+                                                            max="3" 
+                                                            value={calculatorValues.complexity}
+                                                            onChange={(e) => setCalculatorValues(p => ({ ...p, complexity: parseInt(e.target.value) }))}
+                                                            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-navy-900"
+                                                        />
+                                                    </div>
+
+                                                    {/* Slider 2: Duración */}
+                                                    <div class="space-y-2">
+                                                        <div class="flex justify-between text-xs font-semibold">
+                                                            <span class="text-slate-600 font-bold">Meses de Soporte Requerido:</span>
+                                                            <span class="text-gold-600 font-bold">{calculatorValues.durationMonths} meses</span>
+                                                        </div>
+                                                        <input 
+                                                            type="range" 
+                                                            min="1" 
+                                                            max="6" 
+                                                            value={calculatorValues.durationMonths}
+                                                            onChange={(e) => setCalculatorValues(p => ({ ...p, durationMonths: parseInt(e.target.value) }))}
+                                                            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-navy-900"
+                                                        />
+                                                    </div>
+
+                                                    {/* Slider 3: Personas a Formar */}
+                                                    <div class="space-y-2">
+                                                        <div class="flex justify-between text-xs font-semibold">
+                                                            <span class="text-slate-600 font-bold">Miembros del Equipo a Capacitar:</span>
+                                                            <span class="text-gold-600 font-bold">{calculatorValues.teamSize} personas</span>
+                                                        </div>
+                                                        <input 
+                                                            type="range" 
+                                                            min="1" 
+                                                            max="15" 
+                                                            value={calculatorValues.teamSize}
+                                                            onChange={(e) => setCalculatorValues(p => ({ ...p, teamSize: parseInt(e.target.value) }))}
+                                                            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-navy-900"
+                                                        />
+                                                    </div>
+
+                                                    {/* Slider 4: Costo de Hora Promedio en MXN */}
+                                                    <div class="space-y-2">
+                                                        <div class="flex justify-between text-xs font-semibold">
+                                                            <span class="text-slate-600 font-bold">Costo Hora Promedio del Personal ($ MXN):</span>
+                                                            <span class="text-gold-600 font-bold">${new Intl.NumberFormat('es-MX').format(calculatorValues.hourlyCost)} MXN / hora</span>
+                                                        </div>
+                                                        <input 
+                                                            type="range" 
+                                                            min="400" 
+                                                            max="3000" 
+                                                            step="100"
+                                                            value={calculatorValues.hourlyCost}
+                                                            onChange={(e) => setCalculatorValues(p => ({ ...p, hourlyCost: parseInt(e.target.value) }))}
+                                                            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-navy-900"
+                                                        />
+                                                    </div>
+                                                </div>
+
+                                                {/* Gráfico Comparativo */}
+                                                <div class="pt-4 border-t border-slate-100">
+                                                    <h3 class="text-sm font-bold text-navy-900 mb-4 flex items-center gap-1.5">
+                                                        <Landmark className="w-4 h-4 text-gold-500" />
+                                                        Comparativa: Inversión del Programa vs. Valor de Autonomía Retenida (MXN)
+                                                    </h3>
+                                                    
+                                                    <div class="h-64 w-full">
+                                                        <ResponsiveContainer width="100%" height="100%">
+                                                            <BarChart data={simulatorResults}>
+                                                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                                                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b' }} />
+                                                                <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
+                                                                <Tooltip formatter={(value) => [`$${new Intl.NumberFormat('es-MX').format(value)} MXN`]} />
+                                                                <Legend wrapperStyle={{ fontSize: 11 }} />
+                                                                <Bar dataKey="Costo" fill="#0b132b" name="Costo Inicial (MXN)" radius={[4, 4, 0, 0]} />
+                                                                <Bar dataKey="ConocimientoRetenido" fill="#d4af37" name="Valor Retenido (MXN)" radius={[4, 4, 0, 0]} />
+                                                            </BarChart>
+                                                        </ResponsiveContainer>
+                                                    </div>
+                                                    
+                                                    <p class="text-[11px] text-slate-400 mt-3 text-center">
+                                                        El "Valor del Conocimiento Retenido" representa el ahorro estimado para tu empresa al no requerir servicios de soporte externos por la autonomía adquirida.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                    </div>
+
+                                    {}
+                                    <div class="lg:col-span-5 space-y-6">
+                                        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-md space-y-5 sticky top-24">
+                                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Puntaje de Viabilidad</span>
+                                                <span class="text-xs text-slate-500 flex items-center gap-1">
+                                                    <Clock className="w-3.5 h-3.5" /> Tiempo Real
+                                                </span>
+                                            </div>
+
+                                            <div class="text-center py-4">
+                                                <div class="inline-block relative">
+                                                    <div class={clsx(
+                                                        "w-28 h-28 rounded-full border-4 flex flex-col items-center justify-center shadow-inner",
+                                                        scoreMetrics.status === 'high' ? "border-gold-500 bg-gold-50/50 text-gold-700" :
+                                                        scoreMetrics.status === 'mid' ? "border-slate-300 bg-slate-50 text-slate-700" :
+                                                        "border-red-500 bg-red-50 text-red-800"
+                                                    )}>
+                                                        <span class="text-3xl font-extrabold tracking-tight">{scoreMetrics.pct}%</span>
+                                                        <span class="text-[10px] font-bold uppercase tracking-wider mt-1">Ajuste</span>
+                                                    </div>
+                                                </div>
+
+                                                <h3 class="text-lg font-bold text-navy-900 mt-4">
+                                                    {scoreMetrics.status === 'high' && 'Ajuste VIP Excelente'}
+                                                    {scoreMetrics.status === 'mid' && 'Ajuste Híbrido Recomendado'}
+                                                    {scoreMetrics.status === 'low' && 'Prioridad de Capacitación'}
+                                                </h3>
+                                                <p class="text-xs text-slate-500 mt-2 max-w-sm mx-auto leading-relaxed">
+                                                    {scoreMetrics.status === 'high' && 'El perfil cumple con los criterios y presupuesto clave. Es apto para agendar un servicio de consultoría uno-a-uno personalizado.'}
+                                                    {scoreMetrics.status === 'mid' && 'Cumple parcialmente con la madurez operativa. Recomendamos iniciar con una mentoría o consultoría guiada grupal.'}
+                                                    {scoreMetrics.status === 'low' && 'Existen limitantes de presupuesto, estructura interna o alertas de fricción. Se sugiere canalizar al prospecto hacia programas cerrados de capacitación.'}
+                                                </p>
+                                            </div>
+
+                                            {/* Métrica de alertas rojas activa */}
+                                            <div class="bg-navy-50 p-3.5 rounded-xl flex items-center justify-between text-xs border border-navy-100">
+                                                <span class="text-navy-900 font-bold flex items-center gap-1.5">
+                                                    <ShieldAlert className="w-4 h-4 text-gold-500" /> Alertas Críticas Activas:
+                                                </span>
+                                                <span class={clsx(
+                                                    "font-extrabold px-2.5 py-0.5 rounded-full text-[11px]",
+                                                    scoreMetrics.redFlagsCount > 2 ? "bg-red-100 text-red-700" :
+                                                    scoreMetrics.redFlagsCount > 0 ? "bg-gold-100 text-gold-800" :
+                                                    "bg-emerald-100 text-emerald-800"
+                                                )}>
+                                                    {scoreMetrics.redFlagsCount} registradas
+                                                </span>
+                                            </div>
+
+                                            {/* ENRUTAMIENTO DINÁMICO */}
+                                            {scoreMetrics.status === 'low' ? (
+                                                /* CARD DE DOWNSELL FORMATIVO */
+                                                <div class="bg-gradient-to-br from-navy-900 to-navy-950 text-white rounded-xl p-5 shadow-lg space-y-4 border-t-4 border-gold-500 animate-fade-in">
+                                                    <div class="flex items-center gap-2">
+                                                        <div class="bg-gold-500 p-1.5 rounded-lg text-navy-950">
+                                                            <Award className="w-4 h-4" />
+                                                        </div>
+                                                        <span class="text-xs font-bold uppercase tracking-widest text-gold-100">Inversión en su Conocimiento</span>
+                                                    </div>
+
+                                                    <div class="space-y-2">
+                                                        <h4 class="text-sm font-bold leading-tight">No delegues lo que aún no dominas: Capacítate primero</h4>
+                                                        <p class="text-slate-300 text-xs leading-relaxed">
+                                                            Para asegurar el éxito, tu organización requiere primero dominar los conceptos clave. Te sugerimos integrarte a nuestra **Academia de Formación** para estructurar tus bases a una fracción del costo.
+                                                        </p>
+                                                    </div>
+
+                                                    <div class="bg-navy-850 p-3.5 rounded-lg border border-navy-700 space-y-2">
+                                                        <div class="flex justify-between items-center text-xs">
+                                                            <span class="font-semibold text-slate-300 flex items-center gap-1">
+                                                                <BookOpen className="w-3.5 h-3.5 text-gold-500" /> Programa Formativo Autónomo
+                                                            </span>
+                                                            <span class="text-gold-500 font-bold">$7,999 MXN</span>
+                                                        </div>
+                                                        <p class="text-[11px] text-slate-400 leading-normal">
+                                                            Acceso a lecciones de implementación paso a paso, metodologías ágiles y tablero interactivo de auditoría operativa interna.
+                                                        </p>
+                                                    </div>
+
+                                                    {purchasedProducts.includes("Programa Formativo Autónomo - Academia de Formación") ? (
+                                                        <div class="bg-gold-500/10 border border-gold-500/30 p-3.5 rounded-lg text-center space-y-2 animate-fade-in">
+                                                            <p class="text-xs font-bold text-gold-500 flex items-center justify-center gap-1.5">
+                                                                <ShieldCheck className="w-4 h-4" /> ¡Inscripción y Pago Confirmados!
+                                                            </p>
+                                                            <p class="text-[10px] text-slate-300">Registrado con: <strong class="text-white">{userEmail}</strong></p>
+                                                            <button 
+                                                                type="button"
+                                                                onClick={() => triggerToast(`Acceso verificado. ¡Bienvenido a la academia, se ha enviado una guía a ${userEmail}!`)}
+                                                                class="w-full bg-gold-500 hover:bg-gold-600 text-navy-950 py-2 rounded font-bold text-xs transition-all flex items-center justify-center gap-1"
+                                                            >
+                                                                <Download className="w-3.5 h-3.5" /> Descargar Manual de Acceso
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <div class="space-y-2 pt-2">
+                                                            <button 
+                                                                type="button"
+                                                                onClick={() => launchCheckout("Programa Formativo Autónomo - Academia de Formación", 7999, "6461 8002 9384 7291 02")}
+                                                                class="w-full bg-gold-500 hover:bg-gold-600 text-navy-950 py-2.5 px-4 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-md hover:scale-[1.02] active:scale-95"
+                                                            >
+                                                                <CreditCard className="w-4 h-4 text-navy-950" />
+                                                                Inscribirse y Pagar en Línea
+                                                            </button>
+
+                                                            <button 
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    const msg = encodeURIComponent(`Hola! Acabo de hacer el Test de Diagnóstico en la Suite. Obtuve un puntaje de ajuste del ${scoreMetrics.pct}% con ${scoreMetrics.redFlagsCount} alerta(s) de conflicto. Me gustaría agendar la Entrevista de Admisión para la Academia formativa.`);
+                                                                    window.open(`https://wa.me/527481056838?text=${msg}`, '_blank');
+                                                                }}
+                                                                class="w-full bg-slate-100 hover:bg-slate-200 text-navy-950 py-2.5 px-4 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-2"
+                                                            >
+                                                                Agendar Entrevista de Admisión (WhatsApp)
+                                                                <ArrowRight className="w-4 h-4" />
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                /* CARD DE CONSULTORÍA DIRECTA (DIAGNÓSTICO EXITOSO) */
+                                                <div class="bg-gradient-to-br from-navy-900 to-navy-950 text-white rounded-xl p-5 shadow-lg space-y-4 border-t-4 border-gold-500 animate-fade-in">
+                                                    <div class="flex items-center gap-2">
+                                                        <div class="bg-gold-500 p-1.5 rounded-lg text-navy-950">
+                                                            <Sparkles className="w-4 h-4" />
+                                                        </div>
+                                                        <span class="text-xs font-bold uppercase tracking-widest text-gold-100">Servicio Directo VIP Habilitado</span>
+                                                    </div>
+
+                                                    <div class="space-y-2">
+                                                        <h4 class="text-sm font-bold leading-tight">Proyecto Estratégico Ejecutivo (VIP)</h4>
+                                                        <p class="text-slate-300 text-xs leading-relaxed">
+                                                            ¡Felicidades! Tu perfil, presupuesto e infraestructura operativa son óptimos. Calificas de manera directa para nuestro servicio de consultoría personalizada uno-a-uno.
+                                                        </p>
+                                                    </div>
+
+                                                    <div class="bg-navy-850 p-3.5 rounded-lg border border-navy-700 space-y-2">
+                                                        <div class="flex justify-between items-center text-xs">
+                                                            <span class="font-semibold text-slate-300 flex items-center gap-1">
+                                                                <UserCheck className="w-3.5 h-3.5 text-gold-500" /> Consultoría 1-on-1 Completa
+                                                            </span>
+                                                            <span class="text-gold-500 font-bold">Personalizado</span>
+                                                        </div>
+                                                        <p class="text-[11px] text-slate-400 leading-normal">
+                                                            Estrategia integral, despliegue de sistemas clave y auditoría de resultados avalados por contrato ejecutivo.
+                                                        </p>
+                                                    </div>
+
+                                                    <div class="pt-2">
+                                                        <button 
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const msg = encodeURIComponent(`Hola! Acabo de completar el calificador LeadFit con éxito. Obtuve un puntaje de viabilidad del ${scoreMetrics.pct}% y cuento con un perfil calificado para iniciar la Consultoría Directa VIP. Me gustaría agendar mi Sesión Estratégica.`);
+                                                                window.open(`https://wa.me/527481056838?text=${msg}`, '_blank');
+                                                            }}
+                                                            class="w-full bg-gold-500 hover:bg-gold-600 text-navy-950 py-2.5 px-4 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-md hover:scale-[1.02] active:scale-95"
+                                                        >
+                                                            Agendar Sesión Estratégica VIP
+                                                            <ArrowRight className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            {/* GATILLO DE COBRO: BLOQUE DE UPSELL / ADD-ON DE REPORTE PREMIUM ($499 MXN) */}
+                                            <div class="bg-gold-50 p-5 rounded-xl border border-gold-300 space-y-3 mt-4 text-slate-900 animate-fade-in">
+                                                <div class="flex items-center gap-2">
+                                                    <Award className="w-4 h-4 text-gold-600" />
+                                                    <h4 class="text-xs font-bold uppercase tracking-wider text-navy-900">¿Quieres descargar el reporte completo en PDF y fórmulas?</h4>
+                                                </div>
+                                                <p class="text-[11px] text-slate-600 leading-relaxed">
+                                                    Desbloquea el **Reporte Avanzado de Idoneidad** con plantillas automáticas de excel para simulación y matrices de auditoría en un solo clic.
+                                                </p>
+                                                
+                                                {purchasedProducts.includes("Reporte Avanzado PDF + Plantillas de Automatización") ? (
+                                                    <div class="p-2 bg-emerald-100 border border-emerald-300 rounded-lg text-center text-xs font-bold text-emerald-800 flex items-center justify-center gap-1.5 animate-fade-in">
+                                                        <Check className="w-4 h-4" /> ¡Reporte y Fórmulas Desbloqueadas!
+                                                    </div>
+                                                ) : (
+                                                    <button 
+                                                        onClick={() => launchCheckout("Reporte Avanzado PDF + Plantillas de Automatización", 499, "0121 8001 2345 6789 01")}
+                                                        class="w-full bg-navy-900 hover:bg-navy-950 text-white font-extrabold py-2.5 px-4 rounded-lg text-xs transition-all shadow-md hover:scale-[1.02] flex items-center justify-center gap-1.5"
+                                                    >
+                                                        <Lock className="w-3.5 h-3.5 text-gold-500" />
+                                                        Obtener Acceso Premium por $499 MXN
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            {/* Botón de acción para copiar el reporte de diagnóstico */}
+                                            <div class="pt-3 border-t border-slate-100">
+                                                <button 
+                                                    type="button"
+                                                    onClick={copyReportToClipboard}
+                                                    class="w-full flex items-center justify-center gap-1.5 border border-slate-200 text-navy-950 py-2.5 px-4 rounded-lg text-xs font-semibold hover:bg-slate-50 active:scale-95 transition-all shadow-sm"
+                                                >
+                                                    <Copy className="w-3.5 h-3.5 text-gold-600" /> Copiar Reporte de Diagnóstico
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </div>
+                        )}
+
+                        {}
+                        {screen === 'checkout' && (
+                            <div class="space-y-4 max-w-2xl mx-auto py-6">
+                                <CheckoutSection 
+                                    productName={productConfig.productName}
+                                    price={productConfig.price}
+                                    bankCLABE={productConfig.bankCLABE}
+                                    bankName={productConfig.bankName}
+                                    bankBeneficiary={productConfig.bankBeneficiary}
+                                    onPaymentSuccess={handlePaymentSuccess}
+                                    onCancel={() => setScreen('utility')}
+                                />
+                            </div>
+                        )}
+
+                        {}
+                        {screen === 'success' && (
+                            <div class="max-w-2xl mx-auto bg-white rounded-3xl border border-gold-500 p-8 text-center space-y-6 shadow-xl animate-fade-in my-8">
+                                <div class="inline-flex p-4 bg-emerald-50 rounded-full text-emerald-600 border border-emerald-100">
+                                    <ShieldCheck className="w-12 h-12 animate-pulse" />
+                                </div>
+                                <div class="space-y-2">
+                                    <h2 class="text-3xl font-extrabold text-navy-900">¡Pago Confirmado! 🎉</h2>
+                                    <p class="text-sm text-slate-500 leading-relaxed max-w-md mx-auto">
+                                        Hemos registrado tu alta para el producto de forma exitosa. Se han enviado las credenciales de acceso a tu correo electrónico registrado.
+                                    </p>
+                                    <div class="inline-block bg-slate-50 border border-slate-200 px-4 py-2 rounded-xl text-xs text-navy-950 font-bold mt-2">
+                                        Correo del Cliente: <span class="text-gold-600">{userEmail}</span>
+                                    </div>
+                                </div>
+
+                                <div class="bg-navy-900 text-white rounded-2xl p-6 border border-gold-500/20 text-left space-y-4">
+                                    <span class="text-[10px] font-bold text-gold-500 uppercase tracking-wider block">Zona de Descarga Exclusiva</span>
+                                    <h3 class="font-bold text-sm leading-tight text-white border-b border-navy-800 pb-2 flex items-center gap-1.5">
+                                        <Award className="w-4 h-4 text-gold-500" />
+                                        {productConfig.productName}
+                                    </h3>
+                                    
+                                    <div class="space-y-3">
+                                        <div class="flex items-center justify-between text-xs bg-navy-950 p-3.5 rounded-xl border border-navy-800">
+                                            <div class="flex items-center gap-2">
+                                                <Download className="w-4 h-4 text-gold-500" />
+                                                <span class="font-medium text-slate-300">Formulario y Matriz Completa</span>
+                                            </div>
+                                            <button 
+                                                onClick={() => triggerToast("Descargando archivo Excel (.xlsx) de forma automática...")}
+                                                class="bg-gold-500 hover:bg-gold-600 text-navy-950 font-extrabold px-3 py-1.5 rounded-lg text-[10px] transition-colors"
+                                            >
+                                                Descargar XLS
+                                            </button>
+                                        </div>
+
+                                        <div class="flex items-center justify-between text-xs bg-navy-950 p-3.5 rounded-xl border border-navy-800">
+                                            <div class="flex items-center gap-2">
+                                                <Download className="w-4 h-4 text-gold-500" />
+                                                <span class="font-medium text-slate-300">Guía de Automatizaciones y Procesos</span>
+                                            </div>
+                                            <button 
+                                                onClick={() => triggerToast("Descargando plantilla de automatización PDF...")}
+                                                class="bg-gold-500 hover:bg-gold-600 text-navy-950 font-extrabold px-3 py-1.5 rounded-lg text-[10px] transition-colors"
+                                            >
+                                                Descargar PDF
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-2 justify-center">
+                                    <button 
+                                        onClick={() => setScreen('utility')}
+                                        class="px-5 py-3 border border-slate-200 hover:bg-slate-50 text-navy-950 rounded-xl text-xs font-bold transition-all"
+                                    >
+                                        Volver al diagnósitico y simuladores
+                                    </button>
+                                    
+                                    <button 
+                                        onClick={() => {
+                                            const msg = encodeURIComponent(`Hola! Acabo de realizar el pago por el producto: ${productConfig.productName}. Mi correo de registro es ${userEmail}. Me gustaría coordinar el acceso.`);
+                                            window.open(`https://wa.me/527481056838?text=${msg}`, '_blank');
+                                        }}
+                                        class="bg-gold-500 hover:bg-gold-600 text-navy-950 font-extrabold px-5 py-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5"
+                                    >
+                                        <MessageSquare className="w-4 h-4" />
+                                        Soporte inmediato por WhatsApp
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                    </main>
+
+                    {/* Toast de Éxito Flotante */}
+                    {showSuccessToast && (
+                        <div class="fixed bottom-6 right-6 bg-navy-900 text-white py-3 px-5 rounded-xl shadow-2xl flex items-center gap-2.5 animate-fade-in border border-gold-500/30 z-50">
+                            <Check class="text-gold-500 w-5 h-5 flex-shrink-0" />
+                            <span class="text-xs font-semibold">{toastMessage}</span>
+                        </div>
+                    )}
+
+                    {/* Pie de Página */}
+                    <footer class="bg-white border-t border-slate-200 py-6 mt-12 text-center text-xs text-slate-400">
+                        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <span>© 2026 LeadFit Suite. Diseñado con rigor estratégico para consultores independientes y corporaciones.</span>
+                            <div class="flex gap-4">
+                                <a href="#" class="hover:text-slate-600 transition-colors">Términos de Uso</a>
+                                <a href="#" class="hover:text-slate-600 transition-colors">Política de Privacidad</a>
+                            </div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        const container = document.getElementById('root');
+        const root = ReactDOM.createRoot(container);
+        root.render(<App />);
+    </script>
+</body>
+</html>
